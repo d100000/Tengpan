@@ -1,0 +1,44 @@
+# 腾盘内置规则。规则只描述「匹配什么、要过哪些检查、用哪个内置动作」，不能写命令行。
+# tier: safe（可安全清理）/ confirm（需确认）    stage: 1 零代价，2 可重建
+# action: 内置动作编号，见 src/actions.rs
+
+- {id: go-build, name: Go 构建缓存, category: dev, tier: safe, stage: 1, paths: ["~/Library/Caches/go-build"], action: go.clean_cache, running: [go, gopls], why: 编译中间产物，Go 会按需重建, back: 下次编译自动重建}
+- {id: app-updates, name: 应用更新残留, category: cache, tier: safe, stage: 1, paths: ["~/Library/Caches/*/org.sparkle-project.Sparkle", "~/Library/Caches/*.ShipIt", "~/Library/Caches/*-updater", "~/Library/Application Support/Caches/*-updater"], action: trash, why: 应用更新时下载的安装包，装完就用不上了, back: 从废纸篓放回}
+- {id: installers, name: 缓存里的安装包, category: cache, tier: safe, stage: 1, files: {ext: [dmg, pkg], under: "~/Library/Caches"}, action: trash, why: 放在缓存目录里的安装包，应用已经装好, back: 从废纸篓放回}
+- {id: homebrew-cache, name: Homebrew 下载缓存, category: cache, tier: safe, stage: 1, paths: ["~/Library/Caches/Homebrew"], action: delete, running: [brew], why: 装过的软件包，需要时会重新下载, back: 重新下载}
+- {id: browser-cache, name: 浏览器网页缓存, category: cache, tier: safe, stage: 1, paths: ["~/Library/Caches/Google/Chrome", "~/Library/Caches/Firefox", "~/Library/Caches/Microsoft Edge", "~/Library/Caches/BraveSoftware", "~/Library/Caches/Arc"], action: delete, running: [Google Chrome, Firefox, Microsoft Edge, Brave Browser, Arc], owner_from_path: true, why: 只有网页缓存，不含书签、密码和登录状态, back: 自动重建}
+- {id: logs, name: 应用日志, category: cache, tier: safe, stage: 1, paths: ["~/Library/Logs/*"], not_names: [DiagnosticReports], idle_days: 7, action: delete, why: 7 天没有更新过的日志, back: 不需要恢复}
+
+- {id: rust-target, name: Rust 构建目录, category: dev, tier: safe, stage: 2, match: {name: target, parent_has: [CARGO_TOML], self_has: [CACHEDIR_TAG]}, action: delete, running: [cargo, rustc], checks: [tracked, secrets], why: 编译产物，下次构建重新生成, back: 重新编译}
+- {id: node-modules, name: node_modules, category: dev, tier: safe, stage: 2, match: {name: node_modules, parent_has: [PACKAGE_JSON]}, action: delete, checks: [tracked], why: 依赖包，重新安装即可还原, back: 重新安装依赖}
+- {id: next-build, name: Next.js 构建目录, category: dev, tier: safe, stage: 2, match: {name: .next, parent_has: [PACKAGE_JSON]}, action: delete, checks: [tracked, secrets], why: 构建产物, back: 重新构建}
+- {id: swift-build, name: Swift 构建目录, category: dev, tier: safe, stage: 2, match: {name: .build, parent_has: [PACKAGE_SWIFT]}, action: delete, checks: [tracked, secrets], why: 编译产物, back: 重新编译}
+- {id: gradle-build, name: Gradle 构建目录, category: dev, tier: safe, stage: 2, match: {name: build, parent_has: [GRADLE, GRADLE_KTS]}, action: delete, checks: [tracked, secrets], why: 编译产物, back: 重新编译}
+- {id: pods, name: CocoaPods 依赖, category: dev, tier: safe, stage: 2, match: {name: Pods, parent_has: [PODFILE]}, action: delete, checks: [tracked], why: 依赖包, back: 重新执行 pod install}
+- {id: xcode-derived, name: Xcode DerivedData, category: dev, tier: safe, stage: 2, paths: ["~/Library/Developer/Xcode/DerivedData/*"], action: delete, running: [Xcode, xcodebuild], why: Xcode 的编译中间产物, back: 重新编译}
+- {id: cargo-registry, name: Cargo 下载缓存, category: cache, tier: safe, stage: 2, paths: ["~/.cargo/registry/cache", "~/.cargo/registry/src"], action: delete, running: [cargo, rustc, rust-analyzer], why: 下载过的依赖源码, back: 重新下载}
+- {id: go-mod, name: Go 模块缓存, category: cache, tier: safe, stage: 2, paths: ["~/go/pkg/mod"], action: go.clean_modcache, running: [go, gopls], why: 下载过的模块, back: 重新下载}
+- {id: npm-cache, name: npm 下载缓存, category: cache, tier: safe, stage: 2, paths: ["~/.npm/_cacache", "~/.npm/_npx"], action: delete, running: [npm, npx], why: 下载过的包, back: 重新下载}
+- {id: bun-cache, name: bun 下载缓存, category: cache, tier: safe, stage: 2, paths: ["~/.bun/install/cache"], action: delete, running: [bun], why: 下载过的包，和项目依赖共用数据块, back: 重新下载}
+- {id: yarn-cache, name: Yarn 下载缓存, category: cache, tier: safe, stage: 2, paths: ["~/Library/Caches/Yarn", "~/.yarn/berry/cache"], action: delete, why: 下载过的包, back: 重新下载}
+- {id: pip-cache, name: Python 下载缓存, category: cache, tier: safe, stage: 2, paths: ["~/Library/Caches/pip", "~/Library/Caches/pypoetry", "~/.cache/uv", "~/Library/Caches/uv"], action: delete, running: [pip, uv, poetry], why: 下载过的包, back: 重新下载}
+- {id: electron-cache, name: Electron 与构建工具缓存, category: cache, tier: safe, stage: 2, paths: ["~/Library/Caches/electron", "~/Library/Caches/electron-builder", "~/Library/Caches/node-gyp", "~/Library/Caches/typescript", "~/Library/Caches/CocoaPods", "~/Library/Caches/org.swift.swiftpm", "~/Library/Caches/deno", "~/Library/Caches/colima"], action: delete, why: 构建工具下载的文件, back: 重新下载}
+- {id: gradle-cache, name: Gradle 下载缓存, category: cache, tier: safe, stage: 2, paths: ["~/.gradle/caches"], action: delete, running: [java, gradle], why: 下载过的依赖, back: 重新下载}
+
+- {id: app-cache-other, name: 其他应用缓存, category: cache, tier: confirm, paths: ["~/Library/Caches/*"], not_names: ["com.apple.*", GeoServices, CloudKit, FamilyCircle, PassKit, "Animoji", askpermissiond, Tengpan], owner_from_path: true, action: trash, why: 放在缓存目录里，但规则库不认识是哪个应用的, back: 从废纸篓放回}
+- {id: playwright, name: 自动化测试用的浏览器, category: cache, tier: confirm, paths: ["~/Library/Caches/ms-playwright", "~/.cache/puppeteer"], action: trash, why: 跑自动化测试时要用，删了要重新下载, back: 重新下载}
+- {id: claude-vm, name: Claude 桌面版虚拟机镜像, category: vm, tier: confirm, paths: ["~/Library/Application Support/Claude/vm_bundles"], action: trash, running: [Claude], why: 应用需要时会重新下载并解压；正在用就别动, back: 重新下载}
+- {id: colima, name: Colima 虚拟机磁盘, category: vm, tier: confirm, paths: ["~/.colima", "~/.lima"], action: docker.builder_prune, why: 里面是镜像、容器和数据卷。这里只清 Docker 的构建缓存，不删磁盘, back: 重新构建镜像时自动生成}
+- {id: docker-desktop, name: Docker Desktop 磁盘, category: vm, tier: confirm, paths: ["~/Library/Containers/com.docker.docker"], action: docker.builder_prune, why: 里面是镜像、容器和数据卷。这里只清 Docker 的构建缓存，不删磁盘, back: 重新构建镜像时自动生成}
+- {id: worktree, name: Claude Code 工作树, category: ai, tier: confirm, match: {name: "*", under: .claude/worktrees}, action: git.worktree_remove, checks: [worktree], why: 独立检出的工作目录，分支本身会保留, back: 从分支重新检出}
+- {id: pnpm-store, name: pnpm 全局存储, category: cache, tier: confirm, paths: ["~/Library/pnpm/store", "~/.pnpm-store", "~/.local/share/pnpm/store"], action: pnpm.store_prune, why: 只清没有项目引用的包, back: 重新下载}
+- {id: codex-runtimes, name: Codex 运行时, category: ai, tier: confirm, paths: ["~/.cache/codex-runtimes"], action: trash, running: [codex, Codex], why: 下载的运行环境，需要时会重新下载, back: 重新下载}
+- {id: claude-sessions, name: Claude Code 会话记录, category: ai, tier: confirm, paths: ["~/.claude/projects"], action: trash, running: [claude], why: 删了就看不到历史对话, back: 从废纸篓放回}
+- {id: codex-sessions, name: Codex 会话记录, category: ai, tier: confirm, paths: ["~/.codex/sessions", "~/.codex/archived_sessions"], action: trash, running: [codex, Codex], why: 历史会话, back: 从废纸篓放回}
+- {id: model-files, name: 本机模型文件, category: ai, tier: confirm, paths: ["~/.ollama/models", "~/.cache/huggingface", "~/.lmstudio/models"], action: trash, running: [ollama, LM Studio], why: 下载的模型，体积大但重新下载要很久, back: 重新下载}
+- {id: python-venv, name: Python 虚拟环境, category: dev, tier: confirm, match: {self_has: [PYVENV]}, action: trash, checks: [tracked], why: 有依赖清单才能原样重建, back: 从废纸篓放回}
+- {id: ios-support, name: iOS 设备支持文件, category: dev, tier: confirm, paths: ["~/Library/Developer/Xcode/iOS DeviceSupport/*"], keep_newest: true, action: trash, why: 旧系统版本的调试文件；最新的一份不列出, back: 连接设备时重新生成}
+- {id: simulators, name: 模拟器数据, category: dev, tier: confirm, paths: ["~/Library/Developer/CoreSimulator/Caches"], action: trash, running: [Simulator], why: 模拟器的共享缓存, back: 自动重建}
+- {id: downloads-installers, name: 下载目录里的安装包, category: cache, tier: confirm, files: {ext: [dmg, pkg, iso, xip], under: "~/Downloads"}, action: trash, why: 装完通常用不上，但可能是你特意留的, back: 从废纸篓放回}
+- {id: media-output, name: 名字像构建目录的媒体成品, category: media, tier: confirm, special: media_output, action: trash, why: 目录叫 build 或 out，里面是音视频文件，重做要花时间, back: 从废纸篓放回}
+- {id: dup-archives, name: 已解压的压缩包, category: media, tier: confirm, special: extracted_archive, action: trash, why: 旁边就有同名的已解压文件夹, back: 从废纸篓放回}
